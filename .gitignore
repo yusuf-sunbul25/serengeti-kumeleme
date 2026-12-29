@@ -1,0 +1,4 @@
+# Ham veri ve indirilen görüntüler (~900 MB); notebook ilk çalıştırmada yeniden indirir
+veri/
+.ipynb_checkpoints/
+__pycache__/

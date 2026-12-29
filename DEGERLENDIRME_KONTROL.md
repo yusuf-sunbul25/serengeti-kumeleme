@@ -1,0 +1,10 @@
+# Değerlendirme ölçeği: projede nerede karşılanıyor?
+
+| Ölçüt (puan) | Beklenen | Notebook | Sunum (slayt no) |
+|---|---|---|---|
+| **Problem tanımı ve hedef (10)** | Problem, hedef değişken/çıktı, başarı ölçütü, gerçekçi kapsam | Giriş: "Problem tanımı" tablosu, başarı ölçütü, kapsam | 2 Problem, girdi/çıktı ve başarı ölçütü |
+| **Veri kaynağı ve hazırlama (15)** | Açık kaynak ve lisans, veri yapısı, eksikler, ön işlemler, sızıntı önleme | 1.2 Kaynak, lisans (CDLA-Permissive 1.0), veri yapısı · 2 EDA + eksik değerler · 3 Örneklem · 4 İndirme/kırpma · 4.2 Sızıntı önlemleri ve kontrolü · 6.3 Ön işleme | 3 Veri seti · 4 Lisans, eksikler, sızıntı · 5 Örneklem · 8 Tam kare / kırpma ve baz çizgi |
+| **Yöntem ve uygulama (20)** | Uygun algoritma, gerekçe, temel ayarlar, baz çizgi | 5 Gömme (ResNet-50, ViT-B/16, gerekçe) · 6.2 K-Means · 6.2.1 Baz çizgileri (rastgele, ham piksel, renk histogramı) · 6.3 Ön işleme · 6.4 Altı algoritma ve varsayımları | 6 Yöntem · 8 Sonuç 1: kırpma ve baz çizgi · 9 Sonuç 2: ön işleme · 10 Sonuç 3: algoritmalar |
+| **Değerlendirme ve metrikler (20)** | Uygun metrikler, doğru test/validasyon, tek puana indirgememe | 6.1 ARI/NMI ve sağlama testi · 6.1.1 Değerlendirme yaklaşımı · siluet · 6.5 k seçimi · 6.6 20 tohumda kararlılık · 6.7 Kameraya göre gruplu çapraz doğrulama · 7.1.1 Tür bazında kesinlik/duyarlılık/F1 | 7 Metrikler · 11 Sonuç 4: k seçimi · 12 Denetimli referans · 14 Tür bazında F1 |
+| **Sonuç analizi ve sınırlılıklar (15)** | Hatalar, örnek çıktılar, yorum, veri/yöntem/etik sınırlılıklar | 7.1 Kontenjans · 7.1.1 Tür bazında hata · 7.2 Gece/site etkisi · 7.3 Küme örnek görüntüleri · 7.4 UMAP · 8 Sonuç ve Sınırlılıklar (Veri / Yöntem / Etik) | 13 Kontenjans · 14 Tür bazında · 15 Gece · 16 Küme örnekleri · 17 Sonuçlar · 18 Sınırlılıklar |
+| **Sunum ve sorular (20)** | Anlaşılır, süreye uygun, görsellerle destekli, teknik yanıtlar | Tüm grafikler `ciktilar/sekiller/` altında (20 şekil) | 20 slayt, 15 dakikalık plan (`SUNUM_ZAMANLAMA.md`), her slaytta konuşmacı notu · web uygulaması ile canlı gösterim |

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serengeti kümeleme laboratuvarı</title>
+<meta name="claude:search" content="Snapshot Serengeti kamera tuzağı fotoğraflarının gömmelerini tarayıcıda canlı olarak K-Means ile kümeleyen etkileşimli bir makine öğrenmesi aracı. Model, girdi ve küme sayısı seçilince ARI, NMI ve siluet skorları, fotoğraflı küme haritası, küme kartları ve tür-küme kontenjans tablosu anında güncellenir. Kümeleme deneyi oyun alanı, embedding explorer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F6F3EA,#151B17);--ink:light-dark(#1E2620,#EEF0E8);--soft:light-dark(#4F5A52,#B9C3B9);
+--card:light-dark(#ECE7DA,#1F2822);--line:light-dark(#D9D2C1,#2F3A32);--head:#1E2620;--headink:#F6F3EA;
+--acc:light-dark(#A35A1C,#E59A55);--acc2:#E59A55;--map:light-dark(#FFFFFF,#0F1411);--dim:light-dark(#D8D4C8,#2C352F)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Arial,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4vw,46px);font-weight:700}
+h2{font-size:clamp(24px,2.6vw,32px);font-weight:700;margin-bottom:6px}
+p{margin:0}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--head);color:var(--headink)}
+header p{color:#C9D1C8;max-width:70ch;margin-top:10px}
+.ctrl{display:flex;flex-wrap:wrap;gap:14px 22px;margin-top:24px;align-items:flex-end}
+.grp{display:flex;flex-direction:column;gap:6px}
+.grp>span{font-size:13px;color:#C9D1C8}
+.seg{display:flex;background:#2A342D;border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap}
+.seg button{font:600 15px Inter,Arial,sans-serif;color:#E6EADF;background:none;border:0;border-radius:9px;min-height:40px;padding:0 14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc2);color:#1E2620}
+button:focus-visible,input:focus-visible{outline:3px solid #F7D08A;outline-offset:2px}
+.kwrap{display:flex;align-items:center;gap:12px;background:#2A342D;border-radius:12px;padding:0 14px;min-height:48px}
+.kwrap input{width:150px;accent-color:#E59A55;height:44px}
+.kwrap b{font:700 20px 'Space Grotesk',Arial,sans-serif;min-width:2ch;color:#F6F3EA}
+.run{font:600 15px Inter,Arial,sans-serif;background:#F6F3EA;color:#1E2620;border:0;border-radius:12px;min-height:48px;padding:0 18px;cursor:pointer}
+main .top{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){main .top{grid-template-columns:minmax(0,1fr)}}
+.mapbox{position:relative;background:var(--map);border-radius:18px;overflow:hidden;aspect-ratio:4/3}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.tip{position:absolute;pointer-events:none;background:var(--head);color:var(--headink);border-radius:12px;padding:8px;font-size:13px;display:none;width:184px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.tip .th{width:168px;height:126px;border-radius:8px;background-repeat:no-repeat;margin-bottom:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px;color:var(--soft)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.mapnote{font-size:13px;color:var(--soft);margin-top:6px}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sc{background:var(--card);border-radius:16px;padding:16px 18px}
+.sc span{font-size:14px;color:var(--soft)}
+.sc b{display:block;font:700 clamp(32px,4vw,44px)/1.05 'Space Grotesk',Arial,sans-serif;margin-top:4px}
+.sc.main{grid-column:1/-1;background:var(--head);color:var(--headink)}
+.sc.main span{color:#C9D1C8}.sc.main b{color:var(--acc2);font-size:clamp(44px,6vw,64px)}
+.sc small{display:block;font-size:13px;color:var(--soft);margin-top:4px}
+.sc.main small{color:#C9D1C8}
+.status{font-size:14px;color:var(--soft);margin-top:12px;min-height:1.5em}
+.side h3{font-size:18px;margin:20px 0 8px}
+.side ul{margin:0;padding-left:18px;color:var(--soft);font-size:15px}
+.clusters{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;margin-top:16px}
+.cl{background:var(--card);border-radius:16px;padding:14px;border:2px solid transparent;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.cl[aria-pressed=true]{border-color:var(--acc)}
+.cl .hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.cl .hd b{font:700 18px 'Space Grotesk',Arial,sans-serif}
+.cl .hd span{font-size:13px;color:var(--soft)}
+.cl .dom{font-size:14px;margin-top:4px}
+.bar{height:8px;background:var(--dim);border-radius:4px;margin:6px 0 10px;overflow:hidden}
+.bar div{height:100%;background:var(--acc)}
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.thumbs div{aspect-ratio:1;border-radius:6px;background-repeat:no-repeat}
+.scroll{overflow-x:auto}
+.ct{border-collapse:separate;border-spacing:2px;font-size:13px;margin-top:14px}
+.ct th{font-weight:600;color:var(--soft);padding:2px 6px;white-space:nowrap;text-align:right}
+.ct thead th{text-align:center}
+.ct td{width:38px;height:30px;text-align:center;border-radius:4px;font-variant-numeric:tabular-nums}
+.rows{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4em;gap:12px;align-items:center;font-size:15px}
+.row .tr{background:var(--dim);border-radius:6px;height:22px;overflow:hidden}
+.row .tr div{height:100%;background:var(--soft);border-radius:6px}
+.row.best .tr div{background:var(--acc)}
+.row b{font-variant-numeric:tabular-nums;text-align:right}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 3.5em}.row .tr{grid-column:1/-1;order:3}}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.muted{color:var(--soft);font-size:15px;max-width:70ch}
+footer{background:var(--head);color:#C9D1C8;font-size:14px}
+footer a{color:#F7D08A}
+.loading{font-size:15px;color:var(--soft);padding:40px 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<h1>Serengeti kümeleme laboratuvarı</h1>
+<p>Snapshot Serengeti kamera tuzaklarından 1800 fotoğrafın (12 tür × 150) önceden eğitilmiş ağlarla çıkarılmış gömmeleri. Bir gömme ve küme sayısı seç: K-Means tarayıcında, etiket görmeden çalışır, sonra kümeler gerçek türlerle ARI ve NMI ile karşılaştırılır.</p>
+<div class="ctrl">
+<div class="grp"><span>Model</span><div class="seg" id="model"><button data-v="resnet50" aria-pressed="false">ResNet-50</button><button data-v="vit_b16" aria-pressed="true">ViT-B/16</button></div></div>
+<div class="grp"><span>Girdi</span><div class="seg" id="girdi"><button data-v="tam" aria-pressed="false">Tam kare</button><button data-v="kirp" aria-pressed="true">Kırpılmış</button></div></div>
+<div class="grp"><span>Küme sayısı (k)</span><label class="kwrap"><input id="k" type="range" min="2" max="30" value="12" aria-label="Küme sayısı"><b id="kv">12</b></label></div>
+<div class="grp"><span>Haritada renk</span><div class="seg" id="renk"><button data-v="kume" aria-pressed="true">Küme</button><button data-v="tur" aria-pressed="false">Gerçek tür</button><button data-v="gece" aria-pressed="false">Gece / gündüz</button></div></div>
+<button class="run" id="run">Yeni başlangıçla çalıştır</button>
+</div>
+</div>
+</header>
+
+<main>
+<section class="band"><div class="wrap">
+<div id="yuk" class="loading">Veri yükleniyor…</div>
+<div class="top" id="ust" hidden>
+<div>
+<div class="mapbox"><canvas id="map" aria-label="Gömmelerin UMAP ile iki boyuta indirilmiş haritası"></canvas><div class="tip" id="tip"></div><span id="dimref" style="color:var(--dim);display:none"></span></div>
+<div class="legend" id="leg"></div>
+<p class="mapnote">Her nokta bir fotoğraf. Konumlar gömmenin UMAP ile 2B izdüşümü (notebook’taki ayarlarla). Üstüne gelince fotoğrafı görürsün; bir küme kartına tıklayınca o küme vurgulanır.</p>
+</div>
+<div class="side">
+<div class="score">
+<div class="sc main"><span>ARI · Adjusted Rand Index</span><b id="ari">–</b><small id="ariref"></small></div>
+<div class="sc"><span>NMI</span><b id="nmi">–</b></div>
+<div class="sc"><span>Siluet (etiketsiz)</span><b id="sil">–</b><small>PCA-32 uzayında</small></div>
+<div class="sc"><span>Saflık</span><b id="pur">–</b><small>kümedeki baskın türün payı, ortalama</small></div>
+<div class="sc"><span>Süre</span><b id="ms">–</b><small id="iter"></small></div>
+</div>
+<p class="status" id="st"></p>
+<h3>Ne yapıyor?</h3>
+<ul>
+<li>Gömmeler L2 ile normalize edilip PCA ile 32 boyuta indirildi (notebook’ta PCA skoru değiştirmiyordu).</li>
+<li>K-Means++ başlangıcı, 4 deneme, en düşük inertia’lı çözüm seçilir.</li>
+<li>Etiketler sadece skorlar ve renkler için kullanılıyor.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band" style="background:var(--card)"><div class="wrap">
+<h2>Kümeler</h2>
+<p class="muted">Kümeler en büyükten küçüğe sıralı. Çubuk, kümedeki en sık türün payı. Kırpılmış girdide küçük resimler de kırpılmış görüntü; tam karede tam kare.</p>
+<div class="clusters" id="cls"></div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+<div>
+<h2>Tür × küme tablosu</h2>
+<p class="muted">Her satır bir tür, her sütun bir küme. Sütunlar, her türün en çok düştüğü kümeye göre sıralandı; köşegen ne kadar doluysa kümeleme o kadar iyi.</p>
+<div class="scroll"><table class="ct" id="ct"></table></div>
+</div>
+<div>
+<h2>Notebook sonuçları</h2>
+<p class="muted" id="nbt">Aynı gömme için notebook’ta çalıştırılan altı algoritmanın ARI değerleri (k = 12, tam boyutlu L2 gömmeler).</p>
+<div class="rows" id="nb"></div>
+</div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+Veri: Swanson ve ark. (2015), Snapshot Serengeti, <i>Scientific Data</i> 2:150026 · <a href="https://lila.science/datasets/snapshot-serengeti">LILA BC</a>. Gömmeler: torchvision ResNet-50 (IMAGENET1K_V2) ve ViT-B/16 (IMAGENET1K_V1). Makine Öğrenmesi dönem projesi · Yusuf Sünbül.
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PAL=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647','#8c6d1f','#1fb6d4','#7a7a7a','#b3418f'];
+const NB={'resnet50_tam':'ResNet-50 / tam kare','resnet50_kirp':'ResNet-50 / kırpılmış','vit_b16_tam':'ViT-B/16 / tam kare','vit_b16_kirp':'ViT-B/16 / kırpılmış'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D=null,S={model:'vit_b16',girdi:'kirp',k:12,renk:'kume',seed:1,sel:-1},R=null,hover=-1;
+try{const s=JSON.parse(localStorage.getItem('serengeti-lab')||'{}');for(const key of ['model','girdi','k','renk'])if(s[key]!==undefined)S[key]=s[key]}catch(e){}
+const save=()=>{try{localStorage.setItem('serengeti-lab',JSON.stringify({model:S.model,girdi:S.girdi,k:S.k,renk:S.renk}))}catch(e){}};
+
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+function kmeans(X,n,d,k,seed){
+  const r=rng(seed);let best=null;
+  for(let t=0;t<4;t++){
+    const C=new Float64Array(k*d),dist=new Float64Array(n).fill(Infinity);
+    let f=Math.floor(r()*n);for(let j=0;j<d;j++)C[j]=X[f*d+j];
+    for(let c=1;c<k;c++){
+      let tot=0;for(let i=0;i<n;i++){let s=0;for(let j=0;j<d;j++){const v=X[i*d+j]-C[(c-1)*d+j];s+=v*v}if(s<dist[i])dist[i]=s;tot+=dist[i]}
+      let u=r()*tot,p=0;for(;p<n-1;p++){u-=dist[p];if(u<=0)break}
+      for(let j=0;j<d;j++)C[c*d+j]=X[p*d+j];
+    }
+    const L=new Int32Array(n);let inertia=0,it=0;
+    for(;it<100;it++){
+      let ch=0;inertia=0;
+      for(let i=0;i<n;i++){let bi=0,bs=Infinity;for(let c=0;c<k;c++){let s=0;for(let j=0;j<d;j++){const v=X[i*d+j]-C[c*d+j];s+=v*v}if(s<bs){bs=s;bi=c}}if(L[i]!==bi){L[i]=bi;ch++}inertia+=bs}
+      const cnt=new Float64Array(k);C.fill(0);
+      for(let i=0;i<n;i++){cnt[L[i]]++;for(let j=0;j<d;j++)C[L[i]*d+j]+=X[i*d+j]}
+      for(let c=0;c<k;c++){if(cnt[c]===0){const q=Math.floor(r()*n);for(let j=0;j<d;j++)C[c*d+j]=X[q*d+j]}else for(let j=0;j<d;j++)C[c*d+j]/=cnt[c]}
+      if(ch===0&&it>0)break;
+    }
+    if(!best||inertia<best.inertia)best={L:Array.from(L),inertia,it:it+1};
+  }
+  return best;
+}
+function cont(a,b,ka,kb){const M=Array.from({length:ka},()=>new Array(kb).fill(0));for(let i=0;i<a.length;i++)M[a[i]][b[i]]++;return M}
+const c2=x=>x*(x-1)/2;
+function ari(M,n){let s=0,ra=0,cb=0;const cs=new Array(M[0].length).fill(0);
+  for(const row of M){let rs=0;row.forEach((v,j)=>{s+=c2(v);rs+=v;cs[j]+=v});ra+=c2(rs)}
+  cs.forEach(v=>cb+=c2(v));const e=ra*cb/c2(n),mx=(ra+cb)/2;return mx===e?1:(s-e)/(mx-e)}
+function nmi(M,n){const rs=M.map(r=>r.reduce((a,b)=>a+b,0)),cs=M[0].map((_,j)=>M.reduce((a,r)=>a+r[j],0));
+  let mi=0;M.forEach((r,i)=>r.forEach((v,j)=>{if(v>0)mi+=v/n*Math.log(n*v/(rs[i]*cs[j]))}));
+  const H=a=>-a.reduce((s,v)=>v>0?s+v/n*Math.log(v/n):s,0);const ha=H(rs),hb=H(cs);return ha+hb===0?1:2*mi/(ha+hb)}
+function sil(X,n,d,L,k){
+  const cnt=new Array(k).fill(0);L.forEach(l=>cnt[l]++);let tot=0,m=0;const sums=new Float64Array(k);
+  for(let i=0;i<n;i++){sums.fill(0);for(let q=0;q<n;q++){if(q===i)continue;let s=0;for(let j=0;j<d;j++){const v=X[i*d+j]-X[q*d+j];s+=v*v}sums[L[q]]+=Math.sqrt(s)}
+    const own=L[i];if(cnt[own]<2)continue;const a=sums[own]/(cnt[own]-1);let b=Infinity;for(let c=0;c<k;c++)if(c!==own&&cnt[c]>0)b=Math.min(b,sums[c]/cnt[c]);
+    tot+=(b-a)/Math.max(a,b);m++}
+  return tot/n}
+const f2=v=>v.toFixed(3).replace('.',',');
+
+function compute(){
+  const key=S.model+'_'+S.girdi,E=D.emb[key],n=D.y.length,d=32;
+  const t0=performance.now();
+  const km=kmeans(E.X,n,d,S.k,S.seed);
+  const M=cont(D.y,km.L,D.tur.length,S.k);
+  R={key,L:km.L,M,ari:ari(M,n),nmi:nmi(M,n),it:km.it,ms:performance.now()-t0,sil:null};
+  S.sel=-1;render();
+  $('sil').textContent='…';
+  setTimeout(()=>{const t=performance.now();R.sil=sil(E.X,n,d,R.L,S.k);R.ms+=performance.now()-t;$('sil').textContent=f2(R.sil);$('ms').textContent=Math.round(R.ms)+' ms'},30);
+}
+
+function render(){
+  const n=D.y.length,k=S.k,M=R.M;
+  $('ari').textContent=f2(R.ari);$('nmi').textContent=f2(R.nmi);
+  $('ms').textContent=Math.round(R.ms)+' ms';$('iter').textContent=R.it+' iterasyon (en iyi deneme)';
+  const ref=D.sonuc.find(s=>s.e===R.key&&s.a==='K-Means');
+  $('ariref').textContent=S.k===12&&ref?'Notebook’taki K-Means (k = 12, tam boyut): '+f2(ref.ari):'k = '+S.k+' · notebook’ta k = 12 için '+f2(ref.ari);
+  // küme özetleri
+  const cl=[];for(let c=0;c<k;c++){const col=M.map(r=>r[c]);const size=col.reduce((a,b)=>a+b,0);if(!size)continue;const dom=col.indexOf(Math.max(...col));cl.push({c,size,dom,p:col[dom]/size})}
+  cl.sort((a,b)=>b.size-a.size);
+  const pur=cl.reduce((s,x)=>s+x.p*x.size,0)/n;$('pur').textContent=f2(pur);
+  $('st').textContent=NB[R.key]+' · k = '+k+' · tohum '+S.seed;
+  // kartlar
+  const sp=S.girdi==='kirp'?{w:72,h:72}:{w:96,h:72};
+  $('cls').innerHTML=cl.map(x=>{
+    const idx=[];R.L.forEach((l,i)=>{if(l===x.c)idx.push(i)});
+    const pick=[];const r=rng(x.c*7919+S.seed);while(pick.length<Math.min(8,idx.length)){const q=idx[Math.floor(r()*idx.length)];if(!pick.includes(q))pick.push(q)}
+    const th=pick.map(i=>thumb(i,sp,64)).join('');
+    return `<button class="cl" data-c="${x.c}" aria-pressed="${S.sel===x.c}"><div class="hd"><b><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${PAL[x.c%12]};margin-right:8px"></i>Küme ${x.c+1}</b><span>${x.size} fotoğraf</span></div><p class="dom">En sık: <b>${esc(D.tur[x.dom])}</b> · %${Math.round(x.p*100)}</p><div class="bar"><div style="width:${x.p*100}%"></div></div><div class="thumbs">${th}</div></button>`}).join('');
+  // kontenjans
+  const ord=[];D.tur.forEach((_,t)=>{const row=M[t].map((v,c)=>[v,c]).filter(([v,c])=>!ord.includes(c)).sort((a,b)=>b[0]-a[0]);if(row.length&&row[0][0]>0)ord.push(row[0][1])});
+  for(let c=0;c<k;c++)if(!ord.includes(c)&&M.some(r=>r[c]>0))ord.push(c);
+  const mx=Math.max(...M.flat());
+  $('ct').innerHTML='<thead><tr><th></th>'+ord.map(c=>`<th>K${c+1}</th>`).join('')+'</tr></thead><tbody>'+
+    D.tur.map((t,i)=>'<tr><th>'+esc(t)+'</th>'+ord.map(c=>{const v=M[i][c],a=v/mx;return `<td style="background:${v?`color-mix(in srgb,#1b64be ${Math.round(12+a*88)}%,transparent)`:'transparent'};color:${a>.5?'#fff':'inherit'}">${v||''}</td>`}).join('')+'</tr>').join('')+'</tbody>';
+  // notebook çubukları
+  const rows=D.sonuc.filter(s=>s.e===R.key),bm=Math.max(...rows.map(r=>r.ari));
+  $('nbt').textContent='Notebook’ta '+NB[R.key]+' için çalıştırılan altı algoritmanın ARI değerleri (k = 12; HDBSCAN k’yı kendisi buluyor).';
+  $('nb').innerHTML=rows.map(r=>`<div class="row${r.ari===bm?' best':''}"><span>${esc(r.a)}</span><div class="tr"><div style="width:${Math.max(0,r.ari)*100}%"></div></div><b>${f2(r.ari)}</b></div>`).join('');
+  legend();draw();
+}
+function thumb(i,sp,size){const col=i%50,row=Math.floor(i/50),sc=size/sp.h,img=S.girdi==='kirp'?'sprite_kirp.jpg':'sprite_tam.jpg';
+  return `<div style="background-image:url(${img});background-size:${50*sp.w*sc}px auto;background-position:${-(col*sp.w+(sp.w-sp.h)/2)*sc}px ${-row*sp.h*sc}px"></div>`}
+function colorOf(i){if(S.renk==='tur')return PAL[D.y[i]];if(S.renk==='gece')return D.gece[i]?'#f47230':'#257de0';return PAL[R.L[i]%12]}
+function legend(){let h='';
+  if(S.renk==='tur')h=D.tur.map((t,i)=>`<span><i style="background:${PAL[i]}"></i>${esc(t)}</span>`).join('');
+  else if(S.renk==='gece')h='<span><i style="background:#257de0"></i>gündüz</span><span><i style="background:#f47230"></i>gece (19:00–06:59)</span>';
+  else h='<span>Renk = küme numarası'+(S.k>12?' (12’den fazla kümede renkler tekrar eder; vurgulamak için bir kartı seç)':'')+'</span>';
+  $('leg').innerHTML=h}
+const cv=$('map'),ctx=cv.getContext('2d');let pts=[];
+function draw(){if(!R)return;const E=D.emb[R.key],w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;
+  cv.width=w*dpr;cv.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  const pad=18,r=Math.max(2.5,Math.min(4.5,w/180));pts=[];
+  for(let i=0;i<D.y.length;i++){pts.push([pad+E.U[2*i]*(w-2*pad),pad+(1-E.U[2*i+1])*(h-2*pad)])}
+  const dimc=getComputedStyle($('dimref')).color;
+  const order=[...pts.keys()];if(S.sel>=0)order.sort((a,b)=>(R.L[a]===S.sel)-(R.L[b]===S.sel));
+  for(const i of order){const on=S.sel<0||R.L[i]===S.sel;ctx.beginPath();ctx.arc(pts[i][0],pts[i][1],on&&S.sel>=0?r+1:r,0,7);ctx.fillStyle=on?colorOf(i):dimc;ctx.fill()}
+  if(hover>=0){ctx.beginPath();ctx.arc(pts[hover][0],pts[hover][1],r+4,0,7);ctx.lineWidth=2;ctx.strokeStyle=getComputedStyle(document.body).color;ctx.stroke()}}
+const ro=new ResizeObserver(draw);ro.observe(cv);
+function near(x,y){let b=-1,bd=196;pts.forEach((p,i)=>{if(S.sel>=0&&R.L[i]!==S.sel)return;const d=(p[0]-x)**2+(p[1]-y)**2;if(d<bd){bd=d;b=i}});return b}
+cv.addEventListener('pointermove',e=>{if(!R)return;const b=cv.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,i=near(x,y),tip=$('tip');
+  if(i!==hover){hover=i;draw()}
+  if(i<0){tip.style.display='none';return}
+  const sp=S.girdi==='kirp'?{w:72,h:72}:{w:96,h:72},col=i%50,row=Math.floor(i/50),sc=126/sp.h,img=S.girdi==='kirp'?'sprite_kirp.jpg':'sprite_tam.jpg';
+  tip.innerHTML=`<div class="th" style="background-image:url(${img});background-size:${50*sp.w*sc}px auto;background-position:${-(col*sp.w*sc)+(168-sp.w*sc)/2}px ${-row*sp.h*sc}px"></div><b>${esc(D.tur[D.y[i]])}</b> · Küme ${R.L[i]+1}<br>saat ${String(D.saat[i]).padStart(2,'0')}:00 · kamera ${esc(D.site[i])} · ${esc(D.sezon[i])}`;
+  tip.style.display='block';const tx=Math.min(x+14,b.width-196),ty=y+14+190>b.height?y-200:y+14;tip.style.left=Math.max(4,tx)+'px';tip.style.top=Math.max(4,ty)+'px'});
+cv.addEventListener('pointerleave',()=>{hover=-1;$('tip').style.display='none';draw()});
+function seg(id,key){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;sync();save();if(key==='renk'){legend();draw()}else compute()})}
+function sync(){for(const [id,key] of [['model','model'],['girdi','girdi'],['renk','renk']])for(const b of $(id).children)b.setAttribute('aria-pressed',b.dataset.v===S[key]);$('k').value=S.k;$('kv').textContent=S.k}
+seg('model','model');seg('girdi','girdi');seg('renk','renk');
+let kt;$('k').addEventListener('input',e=>{S.k=+e.target.value;$('kv').textContent=S.k;clearTimeout(kt);kt=setTimeout(()=>{save();compute()},150)});
+$('run').addEventListener('click',()=>{S.seed++;compute()});
+$('cls').addEventListener('click',e=>{const b=e.target.closest('.cl');if(!b)return;const c=+b.dataset.c;S.sel=S.sel===c?-1:c;for(const x of $('cls').children)x.setAttribute('aria-pressed',+x.dataset.c===S.sel);draw();if(S.sel>=0)cv.scrollIntoView({block:'nearest',behavior:'smooth'})});
+
+(async()=>{
+  try{
+    const res=await fetch('data.json');const rd=res.body.getReader();const parts=[];let got=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('yuk').textContent='Veri yükleniyor… '+(got/1048576).toFixed(1)+' MB'}
+    const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());D=JSON.parse(txt);
+    for(const key in D.emb){D.emb[key].X=Float64Array.from(D.emb[key].pca);D.emb[key].U=Float64Array.from(D.emb[key].umap);delete D.emb[key].pca;delete D.emb[key].umap}
+    $('yuk').hidden=true;$('ust').hidden=false;sync();compute();
+  }catch(e){$('yuk').textContent='Veri yüklenemedi: '+e.message}
+})();
+}
+</script>
+</body>
+</html>
